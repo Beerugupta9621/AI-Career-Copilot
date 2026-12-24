@@ -27,7 +27,8 @@ import {
     ShieldCheck,
     Zap,
     FileCheck2,
-    ArrowUpRight
+    ArrowUpRight,
+    GraduationCap
 } from "lucide-react";
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -57,6 +58,13 @@ function Dashboard() {
     const [matching, setMatching] = useState(false);
     const [jobResult, setJobResult] = useState(null);
     const [jobError, setJobError] = useState("");
+
+    // Interview preparation states
+    const [interviewRole, setInterviewRole] = useState("");
+    const [interviewDifficulty, setInterviewDifficulty] = useState("Intermediate");
+    const [interviewQuestions, setInterviewQuestions] = useState([]);
+    const [generatingInterview, setGeneratingInterview] = useState(false);
+    const [interviewError, setInterviewError] = useState("");
 
     const handleLogout = () => {
         logout();
@@ -173,6 +181,37 @@ function Dashboard() {
         }
     };
 
+    // Generate interview questions
+    const handleInterviewGenerate = async (e) => {
+        e.preventDefault();
+
+        if (!interviewRole.trim()) {
+            setInterviewError("Please enter a job role.");
+            return;
+        }
+
+        try {
+            setGeneratingInterview(true);
+            setInterviewError("");
+            setInterviewQuestions([]);
+
+            const response = await API.post("/interview/generate", {
+                role: interviewRole,
+                difficulty: interviewDifficulty
+            });
+
+            setInterviewQuestions(response.data.questions || []);
+
+        } catch (error) {
+            setInterviewError(
+                error.response?.data?.message ||
+                "Unable to generate interview questions. Please try again."
+            );
+        } finally {
+            setGeneratingInterview(false);
+        }
+    };
+
     const displayName = user?.name?.split(" ")[0] || "there";
 
     return (
@@ -253,6 +292,12 @@ function Dashboard() {
                             onClick={() => scrollToSection("job-matcher")}
                         />
 
+                        <SidebarButton
+                            icon={<GraduationCap size={19} />}
+                            label="Interview Prep"
+                            onClick={() => scrollToSection("interview-prep")}
+                        />
+
                     </nav>
 
                 </div>
@@ -314,7 +359,6 @@ function Dashboard() {
 
                     <div className="flex items-center gap-4">
 
-                        {/* Hamburger - always visible */}
                         <button
                             type="button"
                             onClick={() => setMenuOpen(true)}
@@ -408,7 +452,7 @@ function Dashboard() {
                             </h2>
 
                             <p className="text-slate-400 text-sm md:text-base leading-relaxed mt-4 max-w-xl">
-                                Get intelligent resume feedback, identify skill gaps and discover how well your profile fits your target role.
+                                Get intelligent resume feedback, identify skill gaps and prepare for your next interview with AI.
                             </p>
 
                             <div className="flex flex-wrap gap-3 mt-7">
@@ -422,10 +466,10 @@ function Dashboard() {
                                 </button>
 
                                 <button
-                                    onClick={() => scrollToSection("job-matcher")}
+                                    onClick={() => scrollToSection("interview-prep")}
                                     className="bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 px-5 py-3 rounded-xl text-sm font-semibold transition"
                                 >
-                                    Explore Job Matching
+                                    Prepare for Interview
                                 </button>
 
                             </div>
@@ -466,11 +510,11 @@ function Dashboard() {
                         />
 
                         <FeatureCard
-                            icon={<TrendingUp size={21} />}
-                            label="CAREER DEVELOPMENT"
-                            title="Career Insights"
-                            description="Discover opportunities to strengthen your professional profile."
-                            onClick={() => scrollToSection("resume-analyzer")}
+                            icon={<GraduationCap size={21} />}
+                            label="INTERVIEW PREPARATION"
+                            title="AI Interview Prep"
+                            description="Generate role-specific interview questions and sample answers."
+                            onClick={() => scrollToSection("interview-prep")}
                         />
 
                     </section>
@@ -683,7 +727,7 @@ function Dashboard() {
                     {/* Job matcher */}
                     <section
                         id="job-matcher"
-                        className="scroll-mt-24 bg-[#101827] border border-white/[0.07] rounded-3xl p-6 md:p-8 mb-10"
+                        className="scroll-mt-24 bg-[#101827] border border-white/[0.07] rounded-3xl p-6 md:p-8 mb-8"
                     >
 
                         <SectionHeading
@@ -809,6 +853,150 @@ function Dashboard() {
                                         items={jobResult.recommendations}
                                         color="text-cyan-400"
                                     />
+                                </div>
+
+                            </div>
+                        )}
+
+                    </section>
+
+                    {/* Interview preparation */}
+                    <section
+                        id="interview-prep"
+                        className="scroll-mt-24 bg-[#101827] border border-white/[0.07] rounded-3xl p-6 md:p-8 mb-10"
+                    >
+
+                        <SectionHeading
+                            icon={<GraduationCap size={22} />}
+                            eyebrow="INTERVIEW PREPARATION"
+                            title="AI Interview Question Generator"
+                            description="Generate role-specific interview questions with sample answers using AI."
+                        />
+
+                        <form onSubmit={handleInterviewGenerate} className="mt-8">
+
+                            <div className="grid md:grid-cols-2 gap-5">
+
+                                <div>
+                                    <label className="block text-sm font-semibold mb-3">
+                                        Target Job Role
+                                    </label>
+
+                                    <input
+                                        type="text"
+                                        value={interviewRole}
+                                        onChange={(e) => setInterviewRole(e.target.value)}
+                                        placeholder="e.g. MERN Stack Developer"
+                                        className="w-full bg-[#0a1220] border border-white/[0.08] focus:border-cyan-400/60 rounded-xl p-4 text-sm text-white placeholder-slate-600 outline-none transition"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-semibold mb-3">
+                                        Difficulty Level
+                                    </label>
+
+                                    <select
+                                        value={interviewDifficulty}
+                                        onChange={(e) => setInterviewDifficulty(e.target.value)}
+                                        className="w-full bg-[#0a1220] border border-white/[0.08] focus:border-cyan-400/60 rounded-xl p-4 text-sm text-white outline-none transition"
+                                    >
+                                        <option value="Beginner">Beginner</option>
+                                        <option value="Intermediate">Intermediate</option>
+                                        <option value="Advanced">Advanced</option>
+                                    </select>
+                                </div>
+
+                            </div>
+
+                            {interviewError && (
+                                <div className="mt-5 rounded-xl bg-red-400/10 border border-red-400/20 p-4 text-sm text-red-400">
+                                    <AlertCircle className="inline mr-2" size={17} />
+                                    {interviewError}
+                                </div>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={generatingInterview}
+                                className="mt-6 bg-gradient-to-r from-cyan-400 to-blue-500 hover:opacity-90 text-[#06111c] px-6 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-50 transition"
+                            >
+
+                                {generatingInterview ? (
+                                    <>
+                                        <LoaderCircle size={18} className="animate-spin" />
+                                        Generating Questions...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Sparkles size={18} />
+                                        Generate Interview Questions
+                                    </>
+                                )}
+
+                            </button>
+
+                        </form>
+
+                        {/* Interview questions */}
+                        {interviewQuestions.length > 0 && (
+                            <div className="mt-9 pt-7 border-t border-white/[0.06]">
+
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+
+                                    <div>
+                                        <h3 className="text-xl font-bold">
+                                            Your Interview Practice Set
+                                        </h3>
+
+                                        <p className="text-sm text-slate-500 mt-2">
+                                            {interviewRole} · {interviewDifficulty} Level
+                                        </p>
+                                    </div>
+
+                                    <span className="text-xs text-cyan-300 bg-cyan-400/10 border border-cyan-400/20 rounded-full px-4 py-2 w-fit">
+                                        {interviewQuestions.length} Questions
+                                    </span>
+
+                                </div>
+
+                                <div className="space-y-5">
+
+                                    {interviewQuestions.map((item, index) => (
+                                        <div
+                                            key={index}
+                                            className="bg-[#0a1220] border border-white/[0.06] rounded-2xl p-5 md:p-6"
+                                        >
+
+                                            <div className="flex items-start gap-3">
+
+                                                <span className="w-9 h-9 shrink-0 rounded-xl bg-cyan-400/10 text-cyan-400 flex items-center justify-center text-sm font-bold">
+                                                    {index + 1}
+                                                </span>
+
+                                                <div className="min-w-0">
+                                                    <h4 className="font-semibold text-base leading-relaxed">
+                                                        {item.question}
+                                                    </h4>
+
+                                                    <div className="mt-5 pt-5 border-t border-white/[0.06]">
+
+                                                        <p className="text-xs font-bold tracking-wider uppercase text-emerald-400 mb-3">
+                                                            Sample Answer
+                                                        </p>
+
+                                                        <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
+                                                            {item.answer}
+                                                        </p>
+
+                                                    </div>
+                                                </div>
+
+                                            </div>
+
+                                        </div>
+                                    ))}
+
                                 </div>
 
                             </div>
