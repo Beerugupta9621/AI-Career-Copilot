@@ -1,4 +1,3 @@
-
 import fs from "fs";
 import { PDFParse } from "pdf-parse";
 import Resume from "../models/Resume.js";
@@ -14,19 +13,19 @@ export const uploadResume = async (req, res) => {
 
         const fileBuffer = fs.readFileSync(req.file.path);
 
-const parser = new PDFParse({
-    data: fileBuffer
-});
+        const parser = new PDFParse({
+            data: fileBuffer
+        });
 
-let pdfData;
+        let pdfData;
 
-try {
-    pdfData = await parser.getText();
-} finally {
-    await parser.destroy();
-}
+        try {
+            pdfData = await parser.getText();
+        } finally {
+            await parser.destroy();
+        }
 
-const extractedText = pdfData.text.trim();
+        const extractedText = pdfData.text.trim();
 
         if (!extractedText) {
             fs.unlinkSync(req.file.path);
@@ -42,6 +41,11 @@ const extractedText = pdfData.text.trim();
             fileName: req.file.originalname,
             extractedText
         });
+
+        // Delete the uploaded PDF after saving its text
+        if (fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
 
         return res.status(201).json({
             success: true,
