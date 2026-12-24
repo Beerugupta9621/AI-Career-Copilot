@@ -1,4 +1,6 @@
 
+import { useState } from "react";
+
 import {
     BrowserRouter,
     Routes,
@@ -7,19 +9,25 @@ import {
     useNavigate
 } from "react-router-dom";
 
-import { useState } from "react";
-
 import {
     LayoutDashboard,
-    BriefcaseBusiness,
     FileText,
+    BriefcaseBusiness,
     LogOut,
     Sparkles,
     Target,
-    CheckCircle,
+    TrendingUp,
+    Upload,
+    CheckCircle2,
     AlertCircle,
     LoaderCircle,
-    Upload
+    Menu,
+    X,
+    ChevronRight,
+    ShieldCheck,
+    Zap,
+    FileCheck2,
+    ArrowUpRight
 } from "lucide-react";
 
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -33,43 +41,56 @@ function Dashboard() {
     const { user, logout } = useAuth();
     const navigate = useNavigate();
 
-    // Job Matcher States
-    const [jobDescription, setJobDescription] = useState("");
-    const [result, setResult] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+    const [menuOpen, setMenuOpen] = useState(false);
 
-    // Resume Analyzer States
+    // Resume states
     const [resumeFile, setResumeFile] = useState(null);
+    const [resumeUploaded, setResumeUploaded] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [analyzing, setAnalyzing] = useState(false);
-    const [resumeUploaded, setResumeUploaded] = useState(false);
     const [resumeAnalysis, setResumeAnalysis] = useState(null);
     const [resumeError, setResumeError] = useState("");
     const [resumeSuccess, setResumeSuccess] = useState("");
 
-    // Logout
+    // Job matching states
+    const [jobDescription, setJobDescription] = useState("");
+    const [matching, setMatching] = useState(false);
+    const [jobResult, setJobResult] = useState(null);
+    const [jobError, setJobError] = useState("");
+
     const handleLogout = () => {
         logout();
         navigate("/login");
     };
 
-    // Upload Resume
+    const scrollToSection = (id) => {
+        document.getElementById(id)?.scrollIntoView({
+            behavior: "smooth",
+            block: "start"
+        });
+
+        setMenuOpen(false);
+    };
+
+    // Upload resume
     const handleResumeUpload = async (e) => {
         e.preventDefault();
 
+        setResumeError("");
+        setResumeSuccess("");
+
         if (!resumeFile) {
-            setResumeError("Please select a PDF resume.");
+            setResumeError("Please select your PDF resume first.");
             return;
         }
 
         if (resumeFile.type !== "application/pdf") {
-            setResumeError("Only PDF files are allowed.");
+            setResumeError("Please upload a PDF file.");
             return;
         }
 
         if (resumeFile.size > 5 * 1024 * 1024) {
-            setResumeError("File size must be less than 5 MB.");
+            setResumeError("File size must not exceed 5 MB.");
             return;
         }
 
@@ -78,41 +99,43 @@ function Dashboard() {
 
         try {
             setUploading(true);
-            setResumeError("");
-            setResumeSuccess("");
             setResumeAnalysis(null);
             setResumeUploaded(false);
 
             await API.post("/resume", formData);
 
             setResumeUploaded(true);
-            setResumeSuccess("Resume uploaded successfully!");
+            setResumeSuccess("Your resume has been uploaded successfully.");
 
-        } catch (err) {
+        } catch (error) {
             setResumeError(
-                err.response?.data?.message ||
-                "Resume upload failed. Please try again."
+                error.response?.data?.message ||
+                "Unable to upload resume. Please try again."
             );
         } finally {
             setUploading(false);
         }
     };
 
-    // Analyze Resume
+    // Analyze resume
     const handleResumeAnalysis = async () => {
+        if (!resumeUploaded) {
+            setResumeError("Please upload your resume before analyzing it.");
+            return;
+        }
+
         try {
             setAnalyzing(true);
             setResumeError("");
-            setResumeSuccess("");
             setResumeAnalysis(null);
 
             const response = await API.post("/resume/analyze");
 
             setResumeAnalysis(response.data.analysis);
 
-        } catch (err) {
+        } catch (error) {
             setResumeError(
-                err.response?.data?.message ||
+                error.response?.data?.message ||
                 "Resume analysis failed. Please try again."
             );
         } finally {
@@ -120,458 +143,686 @@ function Dashboard() {
         }
     };
 
-    // Job Description Matching
+    // Match resume with job
     const handleJobMatch = async (e) => {
         e.preventDefault();
 
         if (!jobDescription.trim()) {
-            setError("Please enter a job description.");
+            setJobError("Please enter a job description.");
             return;
         }
 
         try {
-            setLoading(true);
-            setError("");
-            setResult(null);
+            setMatching(true);
+            setJobError("");
+            setJobResult(null);
 
             const response = await API.post("/resume/match", {
                 jobDescription
             });
 
-            setResult(response.data.result);
+            setJobResult(response.data.result);
 
-        } catch (err) {
-            setError(
-                err.response?.data?.message ||
+        } catch (error) {
+            setJobError(
+                error.response?.data?.message ||
                 "Job matching failed. Please try again."
             );
         } finally {
-            setLoading(false);
+            setMatching(false);
         }
     };
 
+    const displayName = user?.name?.split(" ")[0] || "there";
+
     return (
-        <div className="min-h-screen bg-[#080b12] text-white flex">
+        <div className="min-h-screen bg-[#080c16] text-slate-100">
+
+            {/* Sidebar overlay */}
+            {menuOpen && (
+                <div
+                    className="fixed inset-0 bg-black/70 z-40"
+                    onClick={() => setMenuOpen(false)}
+                />
+            )}
 
             {/* Sidebar */}
-            <aside className="w-64 hidden md:flex flex-col border-r border-gray-800 p-6">
+            <aside
+                className={`fixed top-0 left-0 z-50 h-screen w-[260px] bg-[#0d1422] border-r border-white/[0.06] flex flex-col transition-transform duration-300 ${
+                    menuOpen ? "translate-x-0" : "-translate-x-full"
+                }`}
+            >
 
-                <h1 className="text-xl font-bold text-cyan-400">
-                    <Sparkles className="inline mr-2" size={22} />
-                    Career Copilot
-                </h1>
+                {/* Brand */}
+                <div className="h-[76px] px-6 flex items-center justify-between border-b border-white/[0.06]">
 
-                <nav className="mt-12 space-y-4">
+                    <div className="flex items-center gap-3">
 
-                    <div className="flex items-center gap-3 bg-cyan-400/10 text-cyan-400 p-3 rounded-lg">
-                        <LayoutDashboard size={19} />
-                        Dashboard
+                        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                            <Sparkles size={21} className="text-white" />
+                        </div>
+
+                        <div>
+                            <h1 className="font-bold text-[17px] tracking-tight">
+                                Career<span className="text-cyan-400">Copilot</span>
+                            </h1>
+
+                            <p className="text-[9px] tracking-[2px] text-slate-500 uppercase mt-0.5">
+                                AI Career Platform
+                            </p>
+                        </div>
+
                     </div>
 
-                    <a
-                        href="#resume-analyzer"
-                        className="flex items-center gap-3 text-gray-400 hover:text-cyan-400 p-3 rounded-lg"
-                    >
-                        <FileText size={19} />
-                        Resume Analyzer
-                    </a>
-
-                    <a
-                        href="#job-matcher"
-                        className="flex items-center gap-3 text-gray-400 hover:text-cyan-400 p-3 rounded-lg"
-                    >
-                        <BriefcaseBusiness size={19} />
-                        Job Matcher
-                    </a>
-
-                </nav>
-
-                <div className="mt-auto">
                     <button
-                        onClick={handleLogout}
-                        className="flex items-center gap-3 text-red-400 hover:text-red-300"
+                        type="button"
+                        onClick={() => setMenuOpen(false)}
+                        className="text-slate-400 hover:text-white transition"
+                        aria-label="Close navigation menu"
                     >
-                        <LogOut size={19} />
-                        Logout
+                        <X size={20} />
                     </button>
+
+                </div>
+
+                {/* Navigation */}
+                <div className="px-4 pt-8">
+
+                    <p className="text-[10px] text-slate-500 uppercase tracking-[2px] font-bold px-3 mb-4">
+                        Workspace
+                    </p>
+
+                    <nav className="space-y-1">
+
+                        <SidebarButton
+                            icon={<LayoutDashboard size={19} />}
+                            label="Dashboard"
+                            active
+                            onClick={() => scrollToSection("dashboard")}
+                        />
+
+                        <SidebarButton
+                            icon={<FileText size={19} />}
+                            label="Resume Analyzer"
+                            onClick={() => scrollToSection("resume-analyzer")}
+                        />
+
+                        <SidebarButton
+                            icon={<BriefcaseBusiness size={19} />}
+                            label="Job Matcher"
+                            onClick={() => scrollToSection("job-matcher")}
+                        />
+
+                    </nav>
+
+                </div>
+
+                {/* Sidebar bottom */}
+                <div className="mt-auto p-4">
+
+                    <div className="rounded-2xl border border-cyan-400/10 bg-gradient-to-br from-cyan-400/[0.10] to-blue-500/[0.04] p-4 mb-5">
+
+                        <div className="w-9 h-9 rounded-xl bg-cyan-400/10 flex items-center justify-center text-cyan-400 mb-3">
+                            <Zap size={19} />
+                        </div>
+
+                        <h3 className="text-sm font-semibold">
+                            Grow with intelligence
+                        </h3>
+
+                        <p className="text-xs text-slate-400 leading-relaxed mt-2">
+                            Turn your career goals into actionable steps with AI.
+                        </p>
+
+                    </div>
+
+                    <div className="border-t border-white/[0.06] pt-4 flex items-center gap-3">
+
+                        <div className="w-10 h-10 shrink-0 rounded-full bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center font-bold">
+                            {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                        </div>
+
+                        <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold truncate">
+                                {user?.name || "User"}
+                            </p>
+
+                            <p className="text-[11px] text-slate-500">
+                                Personal Workspace
+                            </p>
+                        </div>
+
+                        <button
+                            onClick={handleLogout}
+                            title="Logout"
+                            className="text-slate-500 hover:text-red-400 transition"
+                        >
+                            <LogOut size={19} />
+                        </button>
+
+                    </div>
+
                 </div>
 
             </aside>
 
-            {/* Main Content */}
-            <main className="flex-1 p-6 md:p-10">
+            {/* Main area */}
+            <main className="w-full min-w-0 min-h-screen">
 
-                {/* Header */}
-                <header className="flex justify-between items-center mb-10">
+                {/* Top navigation */}
+                <header className="h-[76px] sticky top-0 z-30 bg-[#080c16]/90 backdrop-blur-xl border-b border-white/[0.06] px-5 md:px-8 flex items-center justify-between">
 
-                    <div>
-                        <h2 className="text-2xl font-bold">
-                            Dashboard
-                        </h2>
+                    <div className="flex items-center gap-4">
 
-                        <p className="text-gray-400 mt-1">
-                            Welcome back, {user?.name}!
-                        </p>
+                        {/* Hamburger - always visible */}
+                        <button
+                            type="button"
+                            onClick={() => setMenuOpen(true)}
+                            className="flex items-center justify-center w-10 h-10 shrink-0 rounded-lg text-slate-300 hover:bg-white/10 transition"
+                            aria-label="Open navigation menu"
+                            aria-expanded={menuOpen}
+                        >
+                            <Menu size={23} />
+                        </button>
+
+                        <div>
+                            <p className="text-sm font-semibold">
+                                Overview
+                            </p>
+
+                            <p className="text-[11px] text-slate-500">
+                                Your career command center
+                            </p>
+                        </div>
+
                     </div>
 
-                    <div className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-2">
-                        <span className="text-cyan-400 font-semibold">
-                            AI Powered
+                    <div className="flex items-center gap-2 bg-[#111b2b] border border-white/[0.06] px-3 py-2 rounded-full">
+
+                        <span className="w-2 h-2 bg-emerald-400 rounded-full" />
+
+                        <span className="text-xs text-slate-400">
+                            AI Services
                         </span>
+
+                        <span className="text-xs text-emerald-400 font-medium">
+                            Ready
+                        </span>
+
                     </div>
 
                 </header>
 
-                {/* Welcome Card */}
-                <section className="bg-gradient-to-r from-cyan-500/20 to-blue-600/10 border border-cyan-500/20 rounded-2xl p-7 mb-8">
+                {/* Dashboard content */}
+                <div className="w-full max-w-[1440px] mx-auto px-5 py-8 md:px-8 lg:px-10">
 
-                    <div className="flex items-center gap-3 mb-3">
-                        <Sparkles className="text-cyan-400" size={25} />
+                    {/* Heading */}
+                    <section id="dashboard" className="scroll-mt-24 mb-8">
 
-                        <h2 className="text-xl font-bold">
-                            Your AI Career Assistant
-                        </h2>
-                    </div>
+                        <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
 
-                    <p className="text-gray-300">
-                        Analyze your resume, compare job descriptions
-                        and discover the skills you need to improve.
-                    </p>
+                            <div>
 
-                </section>
+                                <p className="text-cyan-400 text-[11px] font-bold tracking-[2px] uppercase mb-3">
+                                    PERSONAL WORKSPACE
+                                </p>
 
-                {/* Resume Analyzer */}
-                <section
-                    id="resume-analyzer"
-                    className="bg-[#111827] border border-gray-800 rounded-2xl p-6 mb-8"
-                >
+                                <h2 className="text-3xl md:text-[38px] font-bold tracking-tight">
+                                    Welcome back, {displayName}.
+                                </h2>
 
-                    <div className="flex items-center gap-3 mb-5">
+                                <p className="text-slate-400 text-sm mt-3">
+                                    Your next career opportunity starts with better preparation.
+                                </p>
 
-                        <FileText className="text-cyan-400" size={25} />
+                            </div>
 
-                        <div>
-                            <h2 className="text-xl font-bold">
-                                AI Resume Analyzer
+                            <div className="flex items-center gap-2 text-xs text-slate-400">
+                                <ShieldCheck size={17} className="text-cyan-400" />
+                                Your personal AI career assistant
+                            </div>
+
+                        </div>
+
+                    </section>
+
+                    {/* Hero */}
+                    <section className="relative overflow-hidden rounded-3xl border border-cyan-400/15 bg-gradient-to-br from-[#112b42] via-[#111b34] to-[#211a3c] p-7 md:p-10 mb-8">
+
+                        <div className="absolute -right-20 -top-24 w-80 h-80 bg-cyan-400/10 rounded-full blur-[90px]" />
+
+                        <div className="absolute right-20 bottom-[-150px] w-80 h-80 bg-violet-500/10 rounded-full blur-[100px]" />
+
+                        <div className="relative max-w-2xl">
+
+                            <div className="inline-flex items-center gap-2 bg-cyan-400/10 border border-cyan-400/20 rounded-full px-3 py-1.5 text-[10px] font-bold tracking-wider text-cyan-300 mb-5">
+                                <Sparkles size={13} />
+                                YOUR AI CAREER ASSISTANT
+                            </div>
+
+                            <h2 className="text-2xl md:text-[36px] leading-tight font-bold">
+                                Build your potential.
+                                <span className="block text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-blue-400">
+                                    Accelerate your career.
+                                </span>
                             </h2>
 
-                            <p className="text-sm text-gray-400">
-                                Upload your resume and get AI-powered feedback.
-                            </p>
-                        </div>
-
-                    </div>
-
-                    {/* Upload Form */}
-                    <form onSubmit={handleResumeUpload}>
-
-                        <label className="block text-sm font-medium mb-3">
-                            Upload Your Resume (PDF)
-                        </label>
-
-                        <div className="border-2 border-dashed border-gray-700 hover:border-cyan-400 rounded-xl p-6 text-center">
-
-                            <Upload
-                                className="mx-auto text-cyan-400 mb-3"
-                                size={30}
-                            />
-
-                            <input
-                                type="file"
-                                accept=".pdf,application/pdf"
-                                onChange={(e) => {
-                                    setResumeFile(e.target.files[0] || null);
-                                    setResumeError("");
-                                    setResumeSuccess("");
-                                }}
-                                className="w-full text-sm text-gray-300"
-                            />
-
-                            <p className="text-gray-500 text-xs mt-3">
-                                PDF only • Maximum file size 5 MB
+                            <p className="text-slate-400 text-sm md:text-base leading-relaxed mt-4 max-w-xl">
+                                Get intelligent resume feedback, identify skill gaps and discover how well your profile fits your target role.
                             </p>
 
-                            {resumeFile && (
-                                <p className="text-cyan-400 mt-3 text-sm">
-                                    Selected: {resumeFile.name}
-                                </p>
-                            )}
+                            <div className="flex flex-wrap gap-3 mt-7">
+
+                                <button
+                                    onClick={() => scrollToSection("resume-analyzer")}
+                                    className="bg-cyan-400 hover:bg-cyan-300 text-[#06111c] px-5 py-3 rounded-xl text-sm font-bold flex items-center gap-2 transition"
+                                >
+                                    Analyze Resume
+                                    <ChevronRight size={17} />
+                                </button>
+
+                                <button
+                                    onClick={() => scrollToSection("job-matcher")}
+                                    className="bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 px-5 py-3 rounded-xl text-sm font-semibold transition"
+                                >
+                                    Explore Job Matching
+                                </button>
+
+                            </div>
 
                         </div>
 
-                        <button
-                            type="submit"
-                            disabled={uploading || analyzing}
-                            className="mt-5 bg-cyan-400 hover:bg-cyan-300 text-black font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-50"
-                        >
-                            {uploading ? (
-                                <>
-                                    <LoaderCircle className="animate-spin" size={18} />
-                                    Uploading...
-                                </>
-                            ) : (
-                                <>
-                                    <Upload size={18} />
-                                    Upload Resume
-                                </>
-                            )}
-                        </button>
+                        <div className="hidden xl:flex absolute right-16 top-1/2 -translate-y-1/2 w-48 h-48 rounded-full border border-cyan-300/10 items-center justify-center">
 
-                    </form>
+                            <div className="w-36 h-36 rounded-full border border-cyan-300/20 flex items-center justify-center">
 
-                    {/* Upload Status */}
-                    {resumeSuccess && (
-                        <p className="text-green-400 mt-4 text-sm">
-                            <CheckCircle className="inline mr-2" size={17} />
-                            {resumeSuccess}
-                        </p>
-                    )}
-
-                    {resumeError && (
-                        <p className="text-red-400 mt-4 text-sm">
-                            <AlertCircle className="inline mr-2" size={17} />
-                            {resumeError}
-                        </p>
-                    )}
-
-                    {/* Analyze Button */}
-                    <div className="mt-5">
-
-                        <button
-                            onClick={handleResumeAnalysis}
-                            disabled={analyzing || uploading}
-                            className="border border-cyan-400 text-cyan-400 hover:bg-cyan-400 hover:text-black px-6 py-3 rounded-xl font-bold flex items-center gap-2 disabled:opacity-50"
-                        >
-                            {analyzing ? (
-                                <>
-                                    <LoaderCircle className="animate-spin" size={18} />
-                                    Analyzing Resume...
-                                </>
-                            ) : (
-                                <>
-                                    <Sparkles size={18} />
-                                    Analyze My Resume
-                                </>
-                            )}
-                        </button>
-
-                        {!resumeUploaded && (
-                            <p className="text-gray-500 text-xs mt-2">
-                                Upload your resume before starting the analysis.
-                            </p>
-                        )}
-
-                    </div>
-
-                    {/* Resume Analysis Results */}
-                    {resumeAnalysis && (
-                        <div className="mt-8 border-t border-gray-800 pt-6">
-
-                            <h3 className="text-2xl font-bold text-cyan-400 mb-6">
-                                Resume Analysis Results
-                            </h3>
-
-                            <div className="bg-[#080b12] rounded-xl p-6 mb-6">
-
-                                <p className="text-gray-400 mb-2">
-                                    Overall Resume Score
-                                </p>
-
-                                <p className="text-5xl font-bold text-cyan-400">
-                                    {resumeAnalysis.score}/100
-                                </p>
-
-                                <div className="w-full bg-gray-700 h-3 rounded-full mt-5">
-                                    <div
-                                        className="bg-cyan-400 h-3 rounded-full"
-                                        style={{
-                                            width: `${Math.min(100, Math.max(0, Number(resumeAnalysis.score) || 0))}%`
-                                        }}
-                                    />
+                                <div className="w-24 h-24 rounded-3xl bg-cyan-400/10 border border-cyan-300/20 flex items-center justify-center">
+                                    <Sparkles size={42} className="text-cyan-300" />
                                 </div>
 
                             </div>
 
-                            <div className="grid md:grid-cols-2 gap-5">
+                        </div>
 
-                                <ResultList
-                                    title="Strengths"
-                                    items={resumeAnalysis.strengths}
-                                    color="text-green-400"
-                                    icon={<CheckCircle size={18} />}
-                                />
+                    </section>
 
-                                <ResultList
-                                    title="Weaknesses"
-                                    items={resumeAnalysis.weaknesses}
-                                    color="text-yellow-400"
-                                    icon={<AlertCircle size={18} />}
-                                />
+                    {/* Overview cards */}
+                    <section className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5 mb-10">
 
-                                <ResultList
-                                    title="Missing Skills"
-                                    items={resumeAnalysis.missingSkills}
-                                    color="text-red-400"
-                                    icon={<Target size={18} />}
-                                />
+                        <FeatureCard
+                            icon={<FileText size={21} />}
+                            label="RESUME INTELLIGENCE"
+                            title="Resume Analysis"
+                            description="Understand your resume strengths and improvement areas."
+                            onClick={() => scrollToSection("resume-analyzer")}
+                        />
 
-                                <ResultList
-                                    title="Suggestions"
-                                    items={resumeAnalysis.suggestions}
-                                    color="text-cyan-400"
-                                    icon={<Sparkles size={18} />}
-                                />
+                        <FeatureCard
+                            icon={<Target size={21} />}
+                            label="JOB COMPATIBILITY"
+                            title="Job Matching"
+                            description="Compare your profile with your target job requirements."
+                            onClick={() => scrollToSection("job-matcher")}
+                        />
+
+                        <FeatureCard
+                            icon={<TrendingUp size={21} />}
+                            label="CAREER DEVELOPMENT"
+                            title="Career Insights"
+                            description="Discover opportunities to strengthen your professional profile."
+                            onClick={() => scrollToSection("resume-analyzer")}
+                        />
+
+                    </section>
+
+                    {/* Resume analyzer */}
+                    <section
+                        id="resume-analyzer"
+                        className="scroll-mt-24 bg-[#101827] border border-white/[0.07] rounded-3xl p-6 md:p-8 mb-8"
+                    >
+
+                        <SectionHeading
+                            icon={<FileCheck2 size={22} />}
+                            eyebrow="DOCUMENT INTELLIGENCE"
+                            title="AI Resume Analyzer"
+                            description="Upload your resume and receive detailed AI-powered feedback."
+                        />
+
+                        <form onSubmit={handleResumeUpload} className="mt-8">
+
+                            <div className="border border-dashed border-slate-600 hover:border-cyan-400/60 bg-[#0a1220] rounded-2xl p-7 md:p-10 text-center transition">
+
+                                <div className="w-14 h-14 rounded-2xl bg-cyan-400/10 flex items-center justify-center mx-auto mb-4">
+                                    <Upload size={26} className="text-cyan-400" />
+                                </div>
+
+                                <h3 className="font-semibold text-lg">
+                                    Upload your resume
+                                </h3>
+
+                                <p className="text-sm text-slate-500 mt-2">
+                                    Choose your latest resume in PDF format.
+                                </p>
+
+                                <label className="inline-flex cursor-pointer bg-white/[0.06] hover:bg-white/[0.10] border border-white/10 rounded-xl px-5 py-3 text-sm font-semibold mt-5 transition">
+
+                                    Browse Files
+
+                                    <input
+                                        type="file"
+                                        accept=".pdf,application/pdf"
+                                        className="hidden"
+                                        onChange={(e) => {
+                                            setResumeFile(e.target.files[0] || null);
+                                            setResumeError("");
+                                            setResumeSuccess("");
+                                            setResumeUploaded(false);
+                                            setResumeAnalysis(null);
+                                        }}
+                                    />
+
+                                </label>
+
+                                {resumeFile && (
+                                    <div className="mt-5 flex items-center justify-center gap-2 text-cyan-300 text-sm">
+                                        <FileText size={17} />
+                                        <span className="break-all">
+                                            {resumeFile.name}
+                                        </span>
+                                    </div>
+                                )}
+
+                                <p className="text-xs text-slate-600 mt-4">
+                                    PDF format · Maximum file size 5 MB
+                                </p>
 
                             </div>
 
-                        </div>
-                    )}
+                            <button
+                                type="submit"
+                                disabled={uploading || analyzing}
+                                className="mt-5 w-full sm:w-auto bg-cyan-400 hover:bg-cyan-300 text-[#06111c] rounded-xl px-6 py-3 text-sm font-bold flex justify-center items-center gap-2 disabled:opacity-50 transition"
+                            >
 
-                </section>
+                                {uploading ? (
+                                    <>
+                                        <LoaderCircle size={18} className="animate-spin" />
+                                        Uploading...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Upload size={18} />
+                                        Upload Resume
+                                    </>
+                                )}
 
-                {/* Job Matcher */}
-                <section
-                    id="job-matcher"
-                    className="bg-[#111827] border border-gray-800 rounded-2xl p-6"
-                >
+                            </button>
 
-                    <div className="flex items-center gap-3 mb-5">
+                        </form>
 
-                        <BriefcaseBusiness
-                            className="text-cyan-400"
-                            size={25}
-                        />
-
-                        <div>
-                            <h2 className="text-xl font-bold">
-                                AI Job Description Matcher
-                            </h2>
-
-                            <p className="text-sm text-gray-400">
-                                Compare your uploaded resume with a target job.
-                            </p>
-                        </div>
-
-                    </div>
-
-                    <form onSubmit={handleJobMatch}>
-
-                        <label className="block text-sm font-medium mb-3">
-                            Paste Job Description
-                        </label>
-
-                        <textarea
-                            value={jobDescription}
-                            onChange={(e) => setJobDescription(e.target.value)}
-                            placeholder="Paste the complete job description here..."
-                            rows={8}
-                            className="w-full bg-[#080b12] border border-gray-700 rounded-xl p-4 text-white outline-none focus:border-cyan-400 resize-y"
-                        />
-
-                        {error && (
-                            <p className="text-red-400 mt-3 text-sm">
-                                <AlertCircle className="inline mr-2" size={16} />
-                                {error}
-                            </p>
+                        {resumeSuccess && (
+                            <div className="mt-5 rounded-xl bg-emerald-400/10 border border-emerald-400/20 p-4 text-sm text-emerald-400">
+                                <CheckCircle2 className="inline mr-2" size={18} />
+                                {resumeSuccess}
+                            </div>
                         )}
 
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="mt-5 bg-cyan-400 hover:bg-cyan-300 text-black font-bold px-6 py-3 rounded-xl flex items-center gap-2 disabled:opacity-50"
-                        >
-                            {loading ? (
-                                <>
-                                    <LoaderCircle className="animate-spin" size={18} />
-                                    Analyzing...
-                                </>
-                            ) : (
-                                <>
-                                    <Sparkles size={18} />
-                                    Analyze Job Match
-                                </>
-                            )}
-                        </button>
+                        {resumeError && (
+                            <div className="mt-5 rounded-xl bg-red-400/10 border border-red-400/20 p-4 text-sm text-red-400">
+                                <AlertCircle className="inline mr-2" size={18} />
+                                {resumeError}
+                            </div>
+                        )}
 
-                    </form>
+                        <div className="mt-7 pt-7 border-t border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-5">
 
-                    {/* Job Matching Results */}
-                    {result && (
-                        <section className="mt-8 border-t border-gray-800 pt-6">
+                            <div>
+                                <h3 className="font-semibold text-base">
+                                    Ready to understand your resume?
+                                </h3>
 
-                            <h2 className="text-xl font-bold mb-6">
-                                <Target className="inline text-cyan-400 mr-2" />
-                                Your Job Match Results
-                            </h2>
-
-                            <div className="bg-[#080b12] rounded-xl p-6 mb-6">
-
-                                <p className="text-gray-400 mb-2">
-                                    Resume Match Score
+                                <p className="text-xs text-slate-500 mt-2">
+                                    Generate a personalized assessment of your profile.
                                 </p>
+                            </div>
 
-                                <p className="text-5xl font-bold text-cyan-400">
-                                    {result.matchScore}%
-                                </p>
+                            <button
+                                onClick={handleResumeAnalysis}
+                                disabled={analyzing || uploading || !resumeUploaded}
+                                className="bg-gradient-to-r from-cyan-400 to-blue-500 hover:opacity-90 text-[#06111c] px-6 py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 disabled:opacity-40 transition"
+                            >
 
-                                <div className="w-full bg-gray-700 h-3 rounded-full mt-4">
+                                {analyzing ? (
+                                    <>
+                                        <LoaderCircle size={18} className="animate-spin" />
+                                        Analyzing Resume...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Sparkles size={18} />
+                                        Analyze My Resume
+                                    </>
+                                )}
 
-                                    <div
-                                        className="bg-cyan-400 h-3 rounded-full"
-                                        style={{
-                                            width: `${Math.min(100, Math.max(0, Number(result.matchScore) || 0))}%`
-                                        }}
+                            </button>
+
+                        </div>
+
+                        {/* Resume results */}
+                        {resumeAnalysis && (
+                            <div className="mt-8 pt-7 border-t border-white/[0.06]">
+
+                                <h3 className="text-xl font-bold mb-6">
+                                    Resume Analysis Report
+                                </h3>
+
+                                <div className="bg-[#0a1220] border border-cyan-400/10 rounded-2xl p-6 mb-6">
+
+                                    <p className="text-sm text-slate-400">
+                                        Overall Resume Score
+                                    </p>
+
+                                    <div className="flex items-end gap-2 mt-3">
+
+                                        <span className="text-5xl font-bold text-cyan-400">
+                                            {resumeAnalysis.score ?? "—"}
+                                        </span>
+
+                                        <span className="text-slate-500 mb-1">
+                                            / 100
+                                        </span>
+
+                                    </div>
+
+                                    <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-5">
+
+                                        <div
+                                            className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full transition-all"
+                                            style={{
+                                                width: `${Math.min(100, Math.max(0, Number(resumeAnalysis.score) || 0))}%`
+                                            }}
+                                        />
+
+                                    </div>
+
+                                </div>
+
+                                <div className="grid md:grid-cols-2 gap-5">
+
+                                    <ResultCard
+                                        title="Strengths"
+                                        items={resumeAnalysis.strengths}
+                                        color="text-emerald-400"
+                                    />
+
+                                    <ResultCard
+                                        title="Weaknesses"
+                                        items={resumeAnalysis.weaknesses}
+                                        color="text-amber-400"
+                                    />
+
+                                    <ResultCard
+                                        title="Missing Skills"
+                                        items={resumeAnalysis.missingSkills}
+                                        color="text-rose-400"
+                                    />
+
+                                    <ResultCard
+                                        title="Suggestions"
+                                        items={resumeAnalysis.suggestions}
+                                        color="text-cyan-400"
                                     />
 
                                 </div>
 
                             </div>
+                        )}
 
-                            <div className="grid md:grid-cols-2 gap-6">
+                    </section>
 
-                                <ResultList
-                                    title="Matching Skills"
-                                    items={result.matchingSkills}
-                                    color="text-green-400"
-                                    icon={<CheckCircle size={18} />}
-                                />
+                    {/* Job matcher */}
+                    <section
+                        id="job-matcher"
+                        className="scroll-mt-24 bg-[#101827] border border-white/[0.07] rounded-3xl p-6 md:p-8 mb-10"
+                    >
 
-                                <ResultList
-                                    title="Missing Skills"
-                                    items={result.missingSkills}
-                                    color="text-red-400"
-                                    icon={<AlertCircle size={18} />}
-                                />
+                        <SectionHeading
+                            icon={<BriefcaseBusiness size={22} />}
+                            eyebrow="CAREER COMPATIBILITY"
+                            title="AI Job Matcher"
+                            description="Discover how closely your resume matches a target opportunity."
+                        />
 
-                                <ResultList
-                                    title="Strengths"
-                                    items={result.strengths}
-                                    color="text-cyan-400"
-                                />
+                        <form onSubmit={handleJobMatch} className="mt-8">
 
-                                <ResultList
-                                    title="Weaknesses"
-                                    items={result.weaknesses}
-                                    color="text-yellow-400"
-                                />
+                            <label className="block text-sm font-semibold mb-3">
+                                Job Description
+                            </label>
+
+                            <textarea
+                                value={jobDescription}
+                                onChange={(e) => setJobDescription(e.target.value)}
+                                placeholder="Paste the job description here. Include responsibilities, required skills, experience and qualifications..."
+                                rows={8}
+                                className="w-full bg-[#0a1220] border border-white/[0.08] focus:border-cyan-400/60 rounded-2xl p-5 text-sm text-white placeholder-slate-600 outline-none resize-y transition"
+                            />
+
+                            {jobError && (
+                                <p className="text-sm text-red-400 mt-3">
+                                    <AlertCircle className="inline mr-2" size={16} />
+                                    {jobError}
+                                </p>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={matching}
+                                className="mt-5 bg-gradient-to-r from-cyan-400 to-blue-500 hover:opacity-90 text-[#06111c] px-6 py-3 rounded-xl font-bold text-sm flex items-center gap-2 disabled:opacity-50 transition"
+                            >
+
+                                {matching ? (
+                                    <>
+                                        <LoaderCircle size={18} className="animate-spin" />
+                                        Analyzing Compatibility...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Sparkles size={18} />
+                                        Analyze Job Match
+                                    </>
+                                )}
+
+                            </button>
+
+                        </form>
+
+                        {/* Job results */}
+                        {jobResult && (
+                            <div className="mt-8 pt-7 border-t border-white/[0.06]">
+
+                                <h3 className="text-xl font-bold mb-6">
+                                    Job Compatibility Report
+                                </h3>
+
+                                <div className="bg-[#0a1220] border border-cyan-400/10 rounded-2xl p-6 mb-6">
+
+                                    <p className="text-sm text-slate-400">
+                                        Your Match Score
+                                    </p>
+
+                                    <div className="flex items-end gap-3 mt-3">
+
+                                        <span className="text-5xl font-bold text-cyan-400">
+                                            {jobResult.matchScore ?? "—"}
+                                        </span>
+
+                                        <span className="text-slate-500 mb-1">
+                                            %
+                                        </span>
+
+                                    </div>
+
+                                    <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-5">
+
+                                        <div
+                                            className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full"
+                                            style={{
+                                                width: `${Math.min(100, Math.max(0, Number(jobResult.matchScore) || 0))}%`
+                                            }}
+                                        />
+
+                                    </div>
+
+                                </div>
+
+                                <div className="grid md:grid-cols-2 gap-5">
+
+                                    <ResultCard
+                                        title="Matching Skills"
+                                        items={jobResult.matchingSkills}
+                                        color="text-emerald-400"
+                                    />
+
+                                    <ResultCard
+                                        title="Missing Skills"
+                                        items={jobResult.missingSkills}
+                                        color="text-rose-400"
+                                    />
+
+                                    <ResultCard
+                                        title="Strengths"
+                                        items={jobResult.strengths}
+                                        color="text-cyan-400"
+                                    />
+
+                                    <ResultCard
+                                        title="Weaknesses"
+                                        items={jobResult.weaknesses}
+                                        color="text-amber-400"
+                                    />
+
+                                </div>
+
+                                <div className="mt-5">
+                                    <ResultCard
+                                        title="AI Recommendations"
+                                        items={jobResult.recommendations}
+                                        color="text-cyan-400"
+                                    />
+                                </div>
 
                             </div>
+                        )}
 
-                            <div className="mt-8">
+                    </section>
 
-                                <ResultList
-                                    title="AI Recommendations"
-                                    items={result.recommendations}
-                                    color="text-cyan-400"
-                                    icon={<Sparkles size={18} />}
-                                />
+                    {/* Footer */}
+                    <footer className="border-t border-white/[0.06] py-6 flex flex-col sm:flex-row justify-between gap-3 text-xs text-slate-600">
+                        <p>© 2026 Career Copilot. All rights reserved.</p>
+                        <p>Built with AI to move your career forward.</p>
+                    </footer>
 
-                            </div>
-
-                        </section>
-                    )}
-
-                </section>
+                </div>
 
             </main>
 
@@ -580,13 +831,102 @@ function Dashboard() {
 }
 
 
-// Reusable Results Component
-function ResultList({ title, items, color, icon }) {
+// Sidebar navigation button
+function SidebarButton({ icon, label, active, onClick }) {
     return (
-        <div className="bg-[#080b12] border border-gray-800 rounded-xl p-5">
+        <button
+            onClick={onClick}
+            className={`w-full flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition ${
+                active
+                    ? "bg-cyan-400/10 text-cyan-400"
+                    : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+            }`}
+        >
+            {icon}
+            {label}
+        </button>
+    );
+}
 
-            <h3 className={`font-semibold mb-4 flex items-center gap-2 ${color}`}>
+
+// Feature card
+function FeatureCard({ icon, label, title, description, onClick }) {
+    return (
+        <button
+            onClick={onClick}
+            className="text-left bg-[#101827] border border-white/[0.06] hover:border-cyan-400/30 rounded-2xl p-5 transition duration-300 group"
+        >
+
+            <div className="flex items-center justify-between">
+
+                <div className="w-11 h-11 rounded-xl bg-cyan-400/10 text-cyan-400 flex items-center justify-center">
+                    {icon}
+                </div>
+
+                <span className="text-[9px] text-slate-500 tracking-widest">
+                    {label}
+                </span>
+
+            </div>
+
+            <div className="flex items-center justify-between mt-5">
+
+                <div>
+                    <h3 className="font-semibold text-sm">
+                        {title}
+                    </h3>
+
+                    <p className="text-xs text-slate-500 leading-relaxed mt-2">
+                        {description}
+                    </p>
+                </div>
+
+                <ArrowUpRight
+                    size={18}
+                    className="text-slate-600 group-hover:text-cyan-400 transition shrink-0 ml-3"
+                />
+
+            </div>
+
+        </button>
+    );
+}
+
+
+// Section heading
+function SectionHeading({ icon, eyebrow, title, description }) {
+    return (
+        <div className="flex items-start gap-4">
+
+            <div className="w-12 h-12 shrink-0 rounded-xl bg-cyan-400/10 text-cyan-400 flex items-center justify-center">
                 {icon}
+            </div>
+
+            <div>
+                <p className="text-[10px] font-bold tracking-[2px] text-cyan-400 uppercase">
+                    {eyebrow}
+                </p>
+
+                <h2 className="text-xl md:text-2xl font-bold mt-1">
+                    {title}
+                </h2>
+
+                <p className="text-sm text-slate-500 mt-2">
+                    {description}
+                </p>
+            </div>
+
+        </div>
+    );
+}
+
+
+// Results card
+function ResultCard({ title, items, color }) {
+    return (
+        <div className="bg-[#0a1220] border border-white/[0.06] rounded-2xl p-5">
+
+            <h3 className={`font-semibold text-sm mb-4 ${color}`}>
                 {title}
             </h3>
 
@@ -597,9 +937,10 @@ function ResultList({ title, items, color, icon }) {
                     {items.map((item, index) => (
                         <li
                             key={index}
-                            className="text-gray-300 text-sm"
+                            className="text-sm text-slate-300 leading-relaxed flex gap-3"
                         >
-                            • {item}
+                            <span className="text-slate-600">•</span>
+                            <span>{item}</span>
                         </li>
                     ))}
 
@@ -607,7 +948,7 @@ function ResultList({ title, items, color, icon }) {
 
             ) : (
 
-                <p className="text-gray-500 text-sm">
+                <p className="text-sm text-slate-600">
                     No information available.
                 </p>
 
@@ -618,7 +959,7 @@ function ResultList({ title, items, color, icon }) {
 }
 
 
-// Main App
+// Application routes
 function App() {
     return (
         <AuthProvider>
