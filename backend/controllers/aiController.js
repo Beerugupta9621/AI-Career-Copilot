@@ -1,13 +1,12 @@
 
-import Groq from "groq-sdk";
-import Resume from "../models/Resume.js";
-
-export const analyzeResume = async (req, res) => {
+export const matchJobDescription = async (req, res) => {
     try {
-        if (!process.env.GROQ_API_KEY) {
-            return res.status(500).json({
+        const { jobDescription } = req.body;
+
+        if (!jobDescription || !jobDescription.trim()) {
+            return res.status(400).json({
                 success: false,
-                message: "Groq API key is missing"
+                message: "Please provide a job description"
             });
         }
 
@@ -31,15 +30,27 @@ export const analyzeResume = async (req, res) => {
             messages: [
                 {
                     role: "system",
-                    content: `You are an expert resume analyzer and career advisor.
-                    Analyze the resume and return a JSON object with:
-                    score (0-100), strengths (array), weaknesses (array),
-                    missingSkills (array), and suggestions (array).
-                    Give practical and honest feedback.`
+                    content: `You are an expert technical recruiter.
+                    Compare the candidate's resume with the job description.
+                    Return a JSON object containing:
+                    matchScore (0-100),
+                    matchingSkills (array),
+                    missingSkills (array),
+                    strengths (array),
+                    weaknesses (array),
+                    recommendations (array).
+                    Be honest and base your analysis only on the provided information.
+                    Do not assume the candidate has skills that are not mentioned.`
                 },
                 {
                     role: "user",
-                    content: `Analyze this resume:\n\n${resume.extractedText}`
+                    content: `
+                    RESUME:
+                    ${resume.extractedText}
+
+                    JOB DESCRIPTION:
+                    ${jobDescription}
+                    `
                 }
             ],
             response_format: {
@@ -48,22 +59,22 @@ export const analyzeResume = async (req, res) => {
             temperature: 0.2
         });
 
-        const analysis = JSON.parse(
+        const result = JSON.parse(
             response.choices[0].message.content
         );
 
         return res.status(200).json({
             success: true,
-            message: "Resume analyzed successfully",
-            analysis
+            message: "Job description matched successfully",
+            result
         });
 
     } catch (error) {
-        console.error("Resume analysis error:", error.message);
+        console.error("Job matching error:", error.message);
 
         return res.status(500).json({
             success: false,
-            message: "AI resume analysis failed"
+            message: "Job matching failed"
         });
     }
 };
