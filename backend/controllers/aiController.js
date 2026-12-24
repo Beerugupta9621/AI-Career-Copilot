@@ -2,13 +2,21 @@
 import Groq from "groq-sdk";
 import Resume from "../models/Resume.js";
 
-const groq = new Groq({
-    apiKey: process.env.GROQ_API_KEY
-});
+const getGroq = () => {
+    if (!process.env.GROQ_API_KEY) {
+        throw new Error("GROQ_API_KEY is missing in .env");
+    }
+
+    return new Groq({
+        apiKey: process.env.GROQ_API_KEY
+    });
+};
 
 // AI Resume Analyzer
 export const analyzeResume = async (req, res) => {
     try {
+        const groq = getGroq();
+
         const resume = await Resume.findOne({
             user: req.user.id
         }).sort({ createdAt: -1 });
@@ -25,9 +33,14 @@ export const analyzeResume = async (req, res) => {
             messages: [
                 {
                     role: "system",
-                    content: `Analyze the resume and return JSON containing:
-                    score (0-100), strengths (array), weaknesses (array),
-                    missingSkills (array), and suggestions (array).`
+                    content: `You are an expert resume reviewer.
+                    Analyze the resume and return valid JSON containing:
+                    score (number from 0-100),
+                    strengths (array of strings),
+                    weaknesses (array of strings),
+                    missingSkills (array of strings),
+                    suggestions (array of strings).
+                    Give practical and honest feedback.`
                 },
                 {
                     role: "user",
@@ -64,12 +77,17 @@ export const analyzeResume = async (req, res) => {
 // AI Job Description Matching
 export const matchJobDescription = async (req, res) => {
     try {
+        const groq = getGroq();
+
         const { jobDescription } = req.body;
 
-        if (!jobDescription || !jobDescription.trim()) {
+        if (
+            typeof jobDescription !== "string" ||
+            !jobDescription.trim()
+        ) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide a job description"
+                message: "Please provide a valid job description"
             });
         }
 
@@ -91,13 +109,13 @@ export const matchJobDescription = async (req, res) => {
                     role: "system",
                     content: `You are an expert technical recruiter.
                     Compare the resume with the job description.
-                    Return JSON containing:
-                    matchScore (0-100),
-                    matchingSkills (array),
-                    missingSkills (array),
-                    strengths (array),
-                    weaknesses (array),
-                    recommendations (array).
+                    Return valid JSON containing:
+                    matchScore (number from 0-100),
+                    matchingSkills (array of strings),
+                    missingSkills (array of strings),
+                    strengths (array of strings),
+                    weaknesses (array of strings),
+                    recommendations (array of strings).
                     Be honest and use only the provided information.`
                 },
                 {
@@ -107,7 +125,7 @@ export const matchJobDescription = async (req, res) => {
                     ${resume.extractedText}
 
                     JOB DESCRIPTION:
-                    ${jobDescription}
+                    ${jobDescription.trim()}
                     `
                 }
             ],
